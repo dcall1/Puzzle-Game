@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Cyberpunk Hacker Cable Puzzle</title>
+
+<style>
+
+body{
+margin:0;
+background:#020617;
+color:#00ffff;
+font-family:monospace;
+text-align:center;
+overflow:hidden;
+}
+
+/* CYBER GRID BACKGROUND */
+
+body::before{
+content:"";
+position:fixed;
+width:200%;
+height:200%;
+background-image:
+linear-gradient(rgba(0,255,255,0.08) 1px, transparent 1px),
+linear-gradient(90deg, rgba(0,255,255,0.08) 1px, transparent 1px);
+background-size:40px 40px;
+transform:perspective(500px) rotateX(60deg);
+top:-50%;
+left:-50%;
+}
+
+h1{
+text-shadow:0 0 10px #00ffff,0 0 30px #00ffff;
+}
+
+#panel{
+font-size:18px;
+margin-top:10px;
+}
+
+#game{
+display:flex;
+justify-content:center;
+gap:140px;
+margin-top:40px;
+position:relative;
+z-index:1;
+}
+
+.column{
+display:flex;
+flex-direction:column;
+gap:18px;
+}
+
+.cable{
+padding:12px;
+width:130px;
+border:2px solid #00ffff;
+border-radius:8px;
+cursor:pointer;
+transition:0.2s;
+box-shadow:0 0 10px #00ffff44;
+}
+
+.cable:hover{
+box-shadow:0 0 25px #00ffff;
+}
+
+.selected{
+background:#ff00ff;
+color:white;
+box-shadow:0 0 20px #ff00ff;
+}
+
+.connected{
+background:#00ff88;
+color:black;
+box-shadow:0 0 30px #00ff88;
+}
+
+canvas{
+position:absolute;
+top:0;
+left:0;
+pointer-events:none;
+}
+
+button{
+margin-top:20px;
+padding:12px 30px;
+background:#00ffff;
+border:none;
+font-weight:bold;
+cursor:pointer;
+box-shadow:0 0 20px #00ffff;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>⚡ CYBERPUNK HACKER PUZZLE</h1>
+
+<div id="panel">
+LEVEL: <span id="level">1</span> |
+TIME: <span id="time">15</span> |
+HIGH SCORE: <span id="high">0</span>
+</div>
+
+<div id="game">
+
+<canvas id="canvas"></canvas>
+
+<div id="left" class="column"></div>
+<div id="right" class="column"></div>
+
+</div>
+
+<button onclick="startGame()">START GAME</button>
+
+<script>
+
+let level=1
+let maxLevel=50
+let time=15
+let timer
+let selected=null
+let matches=0
+let total=3
+
+let highscore=localStorage.getItem("cyberCableHigh") || 0
+document.getElementById("high").innerText=highscore
+
+const colors=["#ff0055","#00ffff","#00ff88","#ffaa00","#ff00ff","#66ff00","#ff6600"]
+
+const left=document.getElementById("left")
+const right=document.getElementById("right")
+
+const canvas=document.getElementById("canvas")
+const ctx=canvas.getContext("2d")
+
+function sound(freq){
+
+let audio=new AudioContext()
+let osc=audio.createOscillator()
+
+osc.type="square"
+osc.frequency.value=freq
+
+osc.connect(audio.destination)
+
+osc.start()
+osc.stop(audio.currentTime+0.1)
+
+}
+
+function startGame(){
+
+level=1
+setupLevel()
+
+}
+
+function setupLevel(){
+
+clearInterval(timer)
+
+left.innerHTML=""
+right.innerHTML=""
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+matches=0
+selected=null
+
+/* jumlah kabel random */
+
+total=Math.floor(Math.random()*3)+3
+
+time=15
+
+document.getElementById("level").innerText=level
+document.getElementById("time").innerText=time
+
+let arr=[]
+
+for(let i=0;i<total;i++){
+arr.push(i)
+}
+
+/* random posisi port */
+
+let shuffled=[...arr].sort(()=>Math.random()-0.5)
+
+/* fake port */
+
+if(Math.random()>0.5){
+shuffled.push(99)
+}
+
+arr.forEach(i=>{
+
+let div=document.createElement("div")
+div.className="cable"
+div.dataset.id=i
+div.innerText="Cable "+(i+1)
+
+div.style.borderLeft="8px solid "+colors[i]
+
+div.onclick=clickCable
+
+left.appendChild(div)
+
+})
+
+shuffled.forEach(i=>{
+
+let div=document.createElement("div")
+div.className="cable"
+
+if(i!=99){
+
+div.dataset.id=i
+div.innerText="Port "+(i+1)
+div.style.borderRight="8px solid "+colors[i]
+
+}else{
+
+div.dataset.id="trap"
+div.innerText="Fake Port"
+div.style.borderRight="8px solid red"
+
+}
+
+div.onclick=clickCable
+
+right.appendChild(div)
+
+})
+
+timer=setInterval(()=>{
+
+time--
+
+document.getElementById("time").innerText=time
+
+if(time<=0){
+
+clearInterval(timer)
+
+if(level>highscore){
+localStorage.setItem("cyberCableHigh",level)
+}
+
+alert("💀 SYSTEM LOCKED\nLevel: "+level)
+
+}
+
+},1000)
+
+}
+
+function clickCable(){
+
+if(this.classList.contains("connected")) return
+
+if(!selected){
+
+selected=this
+this.classList.add("selected")
+return
+
+}
+
+if(selected===this){
+
+selected.classList.remove("selected")
+selected=null
+return
+
+}
+
+if(selected.dataset.id===this.dataset.id){
+
+sound(700)
+
+selected.classList.remove("selected")
+
+selected.classList.add("connected")
+this.classList.add("connected")
+
+drawLine(selected,this)
+
+matches++
+
+if(matches===total){
+
+clearInterval(timer)
+
+setTimeout(()=>{
+
+level++
+
+if(level>maxLevel){
+
+alert("🏆 SYSTEM BREACHED\nYOU WIN")
+
+return
+
+}
+
+setupLevel()
+
+},600)
+
+}
+
+}else{
+
+sound(200)
+
+selected.classList.remove("selected")
+
+}
+
+selected=null
+
+}
+
+function drawLine(a,b){
+
+let rect=canvas.getBoundingClientRect()
+
+let r1=a.getBoundingClientRect()
+let r2=b.getBoundingClientRect()
+
+let x1=r1.right-rect.left
+let y1=r1.top+r1.height/2-rect.top
+
+let x2=r2.left-rect.left
+let y2=r2.top+r2.height/2-rect.top
+
+ctx.beginPath()
+ctx.moveTo(x1,y1)
+ctx.lineTo(x2,y2)
+
+ctx.lineWidth=3
+ctx.strokeStyle="#00ffff"
+
+ctx.shadowColor="#00ffff"
+ctx.shadowBlur=15
+
+ctx.stroke()
+
+}
+
+function resize(){
+
+canvas.width=window.innerWidth
+canvas.height=window.innerHeight
+
+}
+
+window.addEventListener("resize",resize)
+
+resize()
+
+</script>
+
+</body>
+</html>
